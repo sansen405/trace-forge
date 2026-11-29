@@ -1,0 +1,7 @@
+litellm
+docker
+python-dotenv
+datasets
+pandas
+matplotlib
+pytest
