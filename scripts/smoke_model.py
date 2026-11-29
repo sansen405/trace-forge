@@ -4,7 +4,7 @@ import litellm
 from dotenv import load_dotenv
 
 load_dotenv()
-model = os.getenv("TRACEFORGE_MODEL", "anthropic/claude-haiku-5-5")
+model = os.getenv("TRACEFORGE_MODEL")
 
 response = litellm.completion(
     model=model,
