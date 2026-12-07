@@ -115,8 +115,9 @@ def behavior_labels(trace):
     bash = [(s["i"], " ".join((s["action"] or "").split()))
             for s in steps if s["tool"] == "execute_bash"]
 
-    #Every real action in order (edits included, so an edit between two test runs breaks a streak)
-    actions = [(s["i"], f'{s["tool"]}: {" ".join((s["action"] or "").split())}')
+    #Every real action in order, compared by its FULL arguments (file, line range, exact text),
+    #so viewing different parts of a file or making different edits doesn't count as repeating
+    actions = [(s["i"], f'{s["tool"]}: {json.dumps(s["args"], sort_keys=True)}')
                for s in steps if s["tool"] not in (None, "think", "task_tracker")]
 
     first_test = next((i for i, cmd in bash if TEST_CMD.search(cmd)), None)
