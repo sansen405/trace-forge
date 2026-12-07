@@ -11,11 +11,22 @@ from collections import Counter
 from pathlib import Path
 
 from datasets import load_dataset
+from dotenv import load_dotenv
 
 from pipeline.normalize import SOURCE, normalize_row
 
 
+def has_real_edit(patch):
+    """True if the patch changes at least one file that already existed in the repo
+
+    Recovery tasks start from this patch, so a patch that is empty or only ADDS new
+    files (like scratch test scripts) gives the next agent nothing real to recover from
+    """
+    return "\n--- a/" in "\n" + (patch or "")
+
+
 def main():
+    load_dotenv()  #loads HF_TOKEN from .env for faster downloads
     parser = argparse.ArgumentParser(description="Collect and normalize agent traces.")
     parser.add_argument("--failed", type=int, default=1200, help="how many failed traces to keep")
     parser.add_argument("--resolved", type=int, default=300, help="how many successful traces to keep")
@@ -30,6 +41,7 @@ def main():
     kept = Counter()       #how many failed / resolved we've kept
     per_task = Counter()   #how many traces we've kept for each bug
     scanned = 0
+    no_edit = 0            #failed traces skipped because their patch edited no existing file
 
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -45,6 +57,9 @@ def main():
             resolved = bool(row["resolved"])
             if kept[resolved] >= wanted[resolved]:
                 continue                                   #already have enough of this kind
+            if not resolved and not has_real_edit(row["model_patch"]):
+                no_edit += 1
+                continue                                   #failed but edited nothing real: useless for recovery
             if per_task[row["instance_id"]] >= args.max_per_task:
                 continue                                   #enough traces for this bug
 
@@ -67,6 +82,7 @@ def main():
     print("\n=== Collection summary ===")
     print(f"rows scanned:      {scanned}")
     print(f"traces saved:      {len(traces)}  ({kept[False]} failed, {kept[True]} resolved)")
+    print(f"skipped (no edit): {no_edit} failed traces whose patch changed no existing file")
     print(f"distinct bugs:     {len(per_task)}")
     print(f"distinct repos:    {len({t['repo'] for t in traces})}")
     if steps:
